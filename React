@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <meta name="theme-color" content="#111827">
-<title>Quiz APMOB PRO ULTRA</title>
+<link rel="manifest" href="./manifest.json">
+<title>Quiz por Matérias PRO ULTRA</title>
 
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -114,6 +115,9 @@ button{cursor:pointer}
  margin-bottom:15px;
 }
 
+/* ==========================================================
+ CAPA / HOME COM BOTÕES DE ACESSO RÁPIDO
+========================================================== */
 .cover-screen{
  text-align:center;
  padding:10px 0 20px;
@@ -123,7 +127,7 @@ button{cursor:pointer}
  background:linear-gradient(135deg, rgba(37,99,235,0.1), rgba(124,58,237,0.1));
  border:1px solid var(--border);
  border-radius:20px;
- padding:30px 20px;
+ padding:35px 20px;
  margin-bottom:25px;
 }
 
@@ -139,7 +143,7 @@ button{cursor:pointer}
  color:var(--muted);
  font-size:15px;
  max-width:600px;
- margin:0 auto 20px;
+ margin:0 auto 25px;
  line-height:1.5;
 }
 
@@ -147,7 +151,7 @@ button{cursor:pointer}
  display:flex;
  flex-direction:column;
  gap:12px;
- max-width:400px;
+ max-width:420px;
  margin:0 auto;
 }
 
@@ -390,21 +394,14 @@ input:focus,select:focus{border-color:var(--primary)}
 
 .feedback{
  margin-top:15px;
- padding:15px;
+ padding:13px;
  border-radius:12px;
  background:var(--option);
  border:1px solid var(--border);
- line-height:1.6;
+ line-height:1.5;
 }
 .feedback.success{border-color:var(--success)}
 .feedback.error{border-color:var(--danger)}
-.feedback-explanation{
- margin-top:8px;
- font-size:14px;
- color:var(--muted);
- border-top:1px dashed var(--border);
- padding-top:8px;
-}
 
 .quiz-tools{
  display:grid;
@@ -496,6 +493,7 @@ input:focus,select:focus{border-color:var(--primary)}
  grid-template-columns:1fr 1fr;
  gap:12px;
  margin-top:20px;
+ text-align:left;
 }
 .dashboard-box{
  padding:16px;
@@ -535,6 +533,7 @@ input:focus,select:focus{border-color:var(--primary)}
  justify-content:space-between;
  padding:10px;
  border-bottom:1px solid var(--border);
+ font-size:13px;
 }
 
 .empty{text-align:center;color:var(--muted);padding:20px}
@@ -570,8 +569,8 @@ input:focus,select:focus{border-color:var(--primary)}
 
 <header class="header">
  <div class="logo">🎓</div>
- <h1>Quiz APMOB PRO ULTRA</h1>
- <p>Treine, evolua, conquiste XP e bata seus recordes com explicações detalhadas.</p>
+ <h1>Quiz por Matérias PRO ULTRA</h1>
+ <p>Treine, evolua, conquiste XP e bata seus recordes.</p>
 </header>
 
 <div class="card">
@@ -587,11 +586,14 @@ input:focus,select:focus{border-color:var(--primary)}
  <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">🌙</button>
 </div>
 
-<!-- CAPA / TELA INICIAL -->
+
+<!-- ==========================================================
+ CAPA / TELA INICIAL COM BOTOES DE ACESSO RÁPIDO
+========================================================== -->
 <section id="coverScreen" class="cover-screen">
  <div class="cover-banner">
   <h2>Pronto para testar seus conhecimentos?</h2>
-  <p>Escolha um modo de jogo rápido ou selecione uma matéria específica abaixo para iniciar sua jornada rumo ao topo do ranking.</p>
+  <p>Escolha uma partida rápida geral ou navegue pelas matérias e configurações detalhadas.</p>
   
   <div class="cover-actions">
    <button class="btn-start-massive" onclick="startQuickGame()">🚀 Jogar Partida Rápida (Geral)</button>
@@ -610,6 +612,7 @@ input:focus,select:focus{border-color:var(--primary)}
   </div>
  </div>
 </section>
+
 
 <!-- MENU DE MATÉRIAS E CONFIGURAÇÕES -->
 <section id="menu" class="hidden">
@@ -711,6 +714,7 @@ input:focus,select:focus{border-color:var(--primary)}
 
 </section>
 
+
 <!-- QUIZ -->
 <section id="quiz" class="hidden">
 <div class="quiz-header">
@@ -752,6 +756,7 @@ input:focus,select:focus{border-color:var(--primary)}
 <button id="nextButton" class="next-btn hidden" onclick="nextQuestion()">Próxima questão ➜</button>
 </section>
 
+
 <!-- RESULTADO -->
 <section id="result" class="hidden result">
 <div class="result-icon">🏆</div>
@@ -781,10 +786,11 @@ input:focus,select:focus{border-color:var(--primary)}
 </div>
 
 <footer class="footer">
-Quiz APMOB PRO ULTRA • HTML5 • Explicações Detalhadas • Offline
+Quiz por Matérias PRO ULTRA • PWA • LocalStorage • Offline
 </footer>
 
 </div>
+
 
 <script>
 const DEFAULT_TIME=15;
@@ -806,44 +812,107 @@ let gameMode="normal";
 let timeMode=15;
 let fiftyUsed=false;
 let skipUsed=false;
+let audioCtx=null;
+
+const QuizBridge={
+ isWebView(){return Boolean(window.AndroidBridge||window.AdMobBridge);},
+ onGameStart(payload){
+  if(window.AndroidBridge?.onGameStart) window.AndroidBridge.onGameStart(JSON.stringify(payload));
+ },
+ onGameEnd(payload){
+  if(window.AdMobBridge?.showInterstitial) window.AdMobBridge.showInterstitial(JSON.stringify(payload));
+  else if(window.AndroidBridge?.onGameEnd) window.AndroidBridge.onGameEnd(JSON.stringify(payload));
+ }
+};
 
 const quizData={
 geografia:[
-{id:1,d:"facil",p:"Qual é a capital do Brasil?",a:["Rio de Janeiro","Brasília","Salvador","São Paulo"],c:1,e:"Brasília foi planejada e inaugurada em 21 de abril de 1960, substituindo o Rio de Janeiro como capital federal."},
-{id:2,d:"facil",p:"Qual é o maior continente do mundo em área e população?",a:["África","Europa","Ásia","Oceania"],c:2,e:"A Ásia abrange cerca de 30% da área terrestre mundial e abriga mais de 60% da população global."},
-{id:3,d:"medio",p:"Qual é o maior oceano do planeta?",a:["Atlântico","Índico","Pacífico","Ártico"],c:2,e:"O Oceano Pacífico cobre mais de 30% da superfície da Terra, sendo maior que toda a área de terra seca somada."},
-{id:4,d:"facil",p:"Qual é o país com maior extensão territorial da América do Sul?",a:["Argentina","Brasil","Chile","Peru"],c:1,e:"O Brasil possui mais de 8,5 milhões de km², ocupando quase metade do subcontinente sul-americano."},
-{id:5,d:"medio",p:"Qual linha imaginária divide a Terra em hemisférios Norte e Sul?",a:["Trópico de Câncer","Greenwich","Linha do Equador","Trópico de Capricórnio"],c:2,e:"A Linha do Equador é o paralelo de latitude 0° que serve de referência principal para a cartografia global."}
+{id:1,d:"facil",p:"Qual é a capital do Brasil?",a:["Rio de Janeiro","Brasília","Salvador","São Paulo"],c:1},
+{id:2,d:"facil",p:"Qual é o maior continente do mundo?",a:["África","Europa","Ásia","Oceania"],c:2},
+{id:3,d:"medio",p:"Qual é o maior oceano do planeta?",a:["Atlântico","Índico","Pacífico","Ártico"],c:2},
+{id:4,d:"facil",p:"Qual é o maior país da América do Sul em território?",a:["Argentina","Brasil","Chile","Peru"],c:1},
+{id:5,d:"facil",p:"Qual linha imaginária divide a Terra em hemisférios Norte e Sul?",a:["Trópico de Câncer","Greenwich","Linha do Equador","Trópico de Capricórnio"],c:2},
+{id:6,d:"medio",p:"Qual estreito separa a Europa da África no Mediterrâneo?",a:["Estreito de Ormuz","Estreito de Gibraltar","Estreito de Bering","Canal de Suez"],c:1},
+{id:7,d:"medio",p:"Qual bioma brasileiro ocupa a maior parte do Centro-Oeste?",a:["Caatinga","Pampa","Cerrado","Pantanal"],c:2},
+{id:8,d:"medio",p:"Qual país possui a maior extensão territorial do mundo?",a:["Canadá","China","Rússia","Estados Unidos"],c:2},
+{id:9,d:"dificil",p:"Qual fenômeno climático consiste no aquecimento anômalo das águas superficiais do Pacífico equatorial?",a:["La Niña","El Niño","Monção","Ressurgência"],c:1},
+{id:10,d:"dificil",p:"Qual é o ponto mais profundo conhecido dos oceanos da Terra?",a:["Fossa de Porto Rico","Fossa das Marianas","Fossa de Java","Fossa das Filipinas"],c:1},
+{id:11,d:"dificil",p:"Qual rio forma o maior delta do mundo em Bangladesh e Índia?",a:["Rio Mekong","Rio Ganges-Brahmaputra","Rio Indo","Rio Irrawaddy"],c:1}
 ],
 portugues:[
-{id:101,d:"facil",p:"Qual é a forma correta do plural da palavra 'pão'?",a:["Pãos","Pães","Pãons","Pãeses"],c:1,e:"Terminados em -ão, grande parte dos substantivos faz o plural mudando para -ães (como pão/pães, cão/cães)."},
-{id:102,d:"medio",p:"Assinale a alternativa em que a palavra está grafada corretamente:",a:["Excessão","Exceção","Eceção","Exessão"],c:1,e:"A palavra correta é 'exceção', derivada do latim exceptione, grafada com 'xc' e 'ç'."},
-{id:103,d:"facil",p:"Qual é o antônimo exato da palavra 'rápido'?",a:["Lento","Forte","Alto","Grande"],c:0,e:"Antônimos são palavras de sentidos opostos. O oposto de rápido é lento ou devagar."}
+{id:101,d:"facil",p:"Qual é o plural de pão?",a:["Pãos","Pães","Pãons","Pãeses"],c:1},
+{id:102,d:"medio",p:"Qual palavra está escrita corretamente?",a:["Excessão","Exceção","Eceção","Exessão"],c:1},
+{id:103,d:"facil",p:"Qual é o antônimo de 'rápido'?",a:["Lento","Forte","Alto","Grande"],c:0},
+{id:104,d:"medio",p:"Na frase 'Chegamos cedo à escola', qual é a função do 'à'?",a:["Pronome relativo","Crase (preposição a + artigo a)","Conjunção","Interjeição"],c:1},
+{id:105,d:"medio",p:"Qual figura de linguagem ocorre em 'A cidade não dorme'?",a:["Hipérbole","Prosopopeia (personificação)","Eufemismo","Pleonasmo"],c:1},
+{id:106,d:"medio",p:"Em 'Os alunos entregaram o trabalho', qual é o sujeito da oração?",a:["O trabalho","Os alunos","Entregaram","Sujeito oculto"],c:1},
+{id:107,d:"dificil",p:"Em qual alternativa ocorre regência verbal rigorosamente conforme a norma culta?",a:["Assistimos o filme ontem.","Obedeceu aos regulamentos da empresa.","Aspiramos um cargo melhor.","Namorei com Ana por dois anos."],c:1},
+{id:108,d:"dificil",p:"Qual termo sintático exerce a função de complemento nominal em 'Tenho medo de altura'?",a:["Tenho","Medo","De altura","Não há complemento nominal"],c:2},
+{id:109,d:"dificil",p:"Qual classe gramatical assume a palavra 'que' em 'O livro que comprei é ótimo'?",a:["Conjunção integrante","Pronome relativo","Advérbio","Interjeição"],c:1}
 ],
 matematica:[
-{id:201,d:"facil",p:"Quanto é a soma de 15 com 27?",a:["38","40","42","44"],c:2,e:"15 + 27 = 42. Somando as unidades (5 + 7 = 12) e dezenas (10 + 20 + 10 = 40)."},
-{id:202,d:"facil",p:"Quanto é o produto de 9 multiplicado por 6?",a:["42","48","54","56"],c:2,e:"9 × 6 = 54. Tabuada básica de multiplicação."},
-{id:203,d:"medio",p:"Qual é o resultado de 144 dividido por 12?",a:["10","11","12","14"],c:2,e:"12 × 12 = 144, portanto 144 ÷ 12 = 12."}
+{id:201,d:"facil",p:"Quanto é 5 + 3?",a:["7","8","9","10"],c:1},
+{id:202,d:"facil",p:"Quanto é 9 × 6?",a:["42","48","54","56"],c:2},
+{id:203,d:"facil",p:"Quanto é 100 ÷ 4?",a:["20","25","30","40"],c:1},
+{id:204,d:"medio",p:"Qual é a raiz quadrada de 144?",a:["11","12","13","14"],c:1},
+{id:205,d:"medio",p:"Quanto é 25% de 200?",a:["40","45","50","60"],c:2},
+{id:206,d:"medio",p:"Qual é o valor de x na equação 3x + 6 = 21?",a:["3","4","5","6"],c:2},
+{id:207,d:"medio",p:"Qual é a área de um retângulo de 8 cm por 5 cm?",a:["13 cm²","26 cm²","40 cm²","80 cm²"],c:2},
+{id:208,d:"dificil",p:"Qual é o valor de 2⁵ + 3³?",a:["43","59","65","72"],c:1},
+{id:209,d:"dificil",p:"Em uma progressão aritmética (PA) onde a₁ = 4 e a razão r = 7, qual é o 6º termo?",a:["32","39","46","53"],c:1},
+{id:210,d:"dificil",p:"De quantas maneiras diferentes 4 pessoas podem sentar-se em fila?",a:["12","16","24","32"],c:2}
 ],
 historia:[
-{id:301,d:"facil",p:"Quem comandou a expedição portuguesa que chegou ao litoral brasileiro em 1500?",a:["Pedro Álvares Cabral","Cristóvão Colombo","Vasco da Gama","Fernão de Magalhães"],c:0,e:"Pedro Álvares Cabral liderou a esquadra que aportou em Porto Seguro (BA) em 22 de abril de 1500."},
-{id:302,d:"facil",p:"Em que ano ocorreu a Proclamação da Independência do Brasil?",a:["1500","1789","1822","1889"],c:2,e:"A independência foi proclamada por Dom Pedro I às margens do rio Ipiranga em 7 de setembro de 1822."}
+{id:301,d:"facil",p:"Quem comandou a expedição portuguesa que chegou ao Brasil em 1500?",a:["Pedro Álvares Cabral","Cristóvão Colombo","Vasco da Gama","Fernão de Magalhães"],c:0},
+{id:302,d:"facil",p:"Em que ano ocorreu a Independência do Brasil?",a:["1500","1789","1822","1889"],c:2},
+{id:303,d:"medio",p:"Qual evento marcou o início da Idade Contemporânea segundo a historiografia tradicional?",a:["Queda de Constantinopla","Revolução Francesa","Reforma Protestante","Guerra Fria"],c:1},
+{id:304,d:"medio",p:"O que foi a Lei Áurea, assinada em 1888?",a:["Fim do tráfico negreiro no Atlântico","Abolição formal da escravatura no Brasil","Criação do voto feminino","Proclamação da República"],c:1},
+{id:305,d:"medio",p:"Qual foi o período da Guerra Fria?",a:["Disputa ideológica e geopolítica entre EUA e URSS","Conflito entre Império Romano e Cartago","Guerras napoleônicas na Europa","Revolução Industrial na Inglaterra"],c:0},
+{id:306,d:"dificil",p:"Qual tratado dividiu as terras recém-descobertas entre Portugal e Espanha em 1494?",a:["Tratado de Utrecht","Tratado de Tordesilhas","Tratado de Madri","Tratado de Methuen"],c:1},
+{id:307,d:"dificil",p:"Qual movimento do início do século XX no Brasil defendia reformas políticas, fim das fraudes eleitorais e do coronelismo?",a:["Tenentismo","Cabanagem","Guerra dos Emboabas","Revolta da Vacina"],c:0},
+{id:308,d:"dificil",p:"Qual sistema econômico predominou na Europa feudal entre os séculos IX e XIII?",a:["Capitalismo industrial","Economia agrária e servil baseada no feudo","Mercantilismo marítimo","Economia planificada"],c:1}
 ],
 ciencias:[
-{id:401,d:"facil",p:"Qual planeta do Sistema Solar é conhecido como o Planeta Vermelho?",a:["Marte","Terra","Júpiter","Vênus"],c:0,e:"Marte tem esse apelido devido à alta concentração de óxido de ferro (ferrugem) em sua superfície."},
-{id:402,d:"facil",p:"Qual órgão do corpo humano é responsável por bombear o sangue?",a:["Pulmão","Cérebro","Coração","Fígado"],c:2,e:"O coração atua como uma bomba muscular impulsionando o sangue por todo o sistema circulatório."}
+{id:401,d:"facil",p:"Qual é conhecido como o planeta vermelho?",a:["Marte","Terra","Júpiter","Vênus"],c:0},
+{id:402,d:"facil",p:"Qual órgão bombeia o sangue pelo corpo?",a:["Pulmão","Cérebro","Coração","Fígado"],c:2},
+{id:403,d:"medio",p:"Qual gás é essencial para a respiração celular aeróbica?",a:["Nitrogênio","Oxigênio","Argônio","Hélio"],c:1},
+{id:404,d:"medio",p:"Qual organela celular é responsável pela maior parte da produção de ATP?",a:["Ribossomo","Mitocôndria","Lisossomo","Complexo de Golgi"],c:1},
+{id:405,d:"medio",p:"Qual é o símbolo químico do sódio na tabela periódica?",a:["So","Sd","Na","S"],c:2},
+{id:406,d:"medio",p:"Qual processo converte energia luminosa em energia química nas plantas?",a:["Fermentação","Fotossíntese","Transpiração","Osmose"],c:1},
+{id:407,d:"dificil",p:"Qual tipo de ligação química ocorre pelo compartilhamento de pares de elétrons entre átomos?",a:["Ligação iônica","Ligação covalente","Ligação metálica","Ponte de hidrogênio"],c:1},
+{id:408,d:"dificil",p:"Qual estrutura do sistema nervoso central atua como centro integrador de reflexos e coordenação motora fina?",a:["Cerebelo","Tireoide","Pâncreas","Baço"],c:0},
+{id:409,d:"dificil",p:"Em genética mendeliana, qual é a proporção fenotípica clássica em um cruzamento monohíbrido Aa × Aa com dominância completa?",a:["1:1","2:1","3:1","9:3:3:1"],c:2}
 ],
 ingles:[
-{id:501,d:"facil",p:"O que a palavra em inglês 'House' significa em português?",a:["Casa","Carro","Mesa","Porta"],c:0,e:"'House' significa casa ou residência. Carro em inglês é 'car'."},
-{id:502,d:"facil",p:"O que significa a palavra 'Book'?",a:["Caneta","Livro","Caderno","Escola"],c:1,e:"'Book' significa livro. Para caderno, usamos 'notebook'."}
+{id:501,d:"facil",p:"O que significa 'House'?",a:["Casa","Carro","Mesa","Porta"],c:0},
+{id:502,d:"facil",p:"O que significa 'Book'?",a:["Caneta","Livro","Caderno","Escola"],c:1},
+{id:503,d:"medio",p:"Qual é o passado simples (Simple Past) do verbo 'go'?",a:["Goes","Went","Gone","Going"],c:1},
+{id:504,d:"medio",p:"Qual frase está correta no Present Continuous?",a:["She is studying now.","She study now.","She are studying now.","She studied now."],c:0},
+{id:505,d:"medio",p:"O que significa a expressão 'actually' em inglês?",a:["Atualmente (hoje em dia)","Na verdade / de fato","Eventualmente","Raramente"],c:1},
+{id:506,d:"dificil",p:"Qual é o particípio passado (Past Participle) do verbo 'write'?",a:["Wrote","Written","Writed","Writing"],c:1},
+{id:507,d:"dificil",p:"Complete na segunda condicional (Second Conditional): 'If I ____ more time, I would travel more.'",a:["have","had","will have","having"],c:1},
+{id:508,d:"dificil",p:"O que significa o phrasal verb 'look forward to'?",a:["Olhar para trás","Aguardar com expectativa","Desistir de algo","Adiar um compromisso"],c:1}
 ],
 informatica:[
-{id:601,d:"facil",p:"O que significa a sigla CPU em informática?",a:["Memória Principal","Unidade Central de Processamento","Tela de Vídeo","Placa de Rede"],c:1,e:"CPU (Central Processing Unit) é o cérebro do computador responsável por executar instruções lógicas e aritméticas."},
-{id:602,d:"facil",p:"Qual dos seguintes periféricos é estritamente de entrada de dados?",a:["Monitor","Impressora","Teclado","Caixa de Som"],c:2,e:"O teclado envia comandos e dados para o computador, classificando-se como dispositivo de entrada."}
+{id:601,d:"facil",p:"O que significa CPU?",a:["Memória","Unidade Central de Processamento","Tela","Teclado"],c:1},
+{id:602,d:"facil",p:"Qual dispositivo é usado para digitar textos?",a:["Mouse","Monitor","Teclado","Impressora"],c:2},
+{id:603,d:"medio",p:"Qual protocolo é usado para transferir páginas web criptografadas (HTTPS)?",a:["FTP","TLS / SSL sobre HTTP","SMTP","ARP"],c:1},
+{id:604,d:"medio",p:"Qual memória é volátil e armazena dados temporários de programas em execução?",a:["SSD","ROM","RAM","HD"],c:2},
+{id:605,d:"medio",p:"No Git, qual comando envia commits locais para um repositório remoto?",a:["git clone","git push","git status","git init"],c:1},
+{id:606,d:"medio",p:"Qual status HTTP indica que uma requisição foi bem-sucedida?",a:["200 OK","301 Moved Permanently","404 Not Found","500 Internal Server Error"],c:0},
+{id:607,d:"dificil",p:"Qual camada do modelo OSI é responsável pelo endereçamento lógico e roteamento de pacotes (IP)?",a:["Camada Física","Camada de Enlace","Camada de Rede","Camada de Aplicação"],c:2},
+{id:608,d:"dificil",p:"Qual estrutura de dados segue a política LIFO (Last In, First Out)?",a:["Fila (Queue)","Pilha (Stack)","Árvore binária","Tabela hash"],c:1},
+{id:609,d:"dificil",p:"Em SQL, qual cláusula filtra registros após uma agregação com GROUP BY?",a:["WHERE","HAVING","ORDER BY","DISTINCT"],c:1}
 ],
 educacao:[
-{id:701,d:"facil",p:"Quantos jogadores titulares cada equipe tem em campo em uma partida oficial de futebol?",a:["9","10","11","12"],c:2,e:"Cada equipe entra em campo com 11 jogadores (sendo 1 goleiro e 10 jogadores de linha)."},
-{id:702,d:"facil",p:"Qual modalidade esportiva utiliza uma cesta suspensa para pontuação?",a:["Basquete","Tênis","Natação","Vôlei"],c:0,e:"No basquetebol, o objetivo principal é arremessar a bola dentro da cesta doadversário."}
+{id:701,d:"facil",p:"Quantos jogadores cada equipe começa tendo em campo no futebol?",a:["9","10","11","12"],c:2},
+{id:702,d:"facil",p:"Qual esporte utiliza uma cesta?",a:["Basquete","Tênis","Natação","Vôlei"],c:0},
+{id:703,d:"medio",p:"No voleibol, qual é o limite máximo de toques que uma equipe pode dar na bola antes de enviá-la ao campo adversário?",a:["2 toques","3 toques","4 toques","5 toques"],c:1},
+{id:704,d:"medio",p:"Qual capacidade física é definida pela amplitude de movimento de uma articulação?",a:["Velocidade","Flexibilidade","Potência","Agilidade"],c:1},
+{id:705,d:"medio",p:"No atletismo, quantos metros tem uma pista oficial padrão?",a:["200 m","400 m","800 m","1000 m"],c:1},
+{id:706,d:"dificil",p:"Qual sistema energético predomina em esforços máximos de curtíssima duração (até cerca de 10 segundos), como tiros de 100 m?",a:["Sistema oxidativo aeróbico","Sistema ATP-CP (fosfagênio)","Glicólise lenta","Oxidação de lipídios"],c:1},
+{id:707,d:"dificil",p:"Qual princípio do treinamento esportivo estabelece que a sobrecarga deve aumentar progressivamente à medida que o corpo se adapta?",a:["Princípio da especificidade","Princípio da progressão (sobrecarga progressiva)","Princípio da reversibilidade","Princípio da individualidade"],c:1},
+{id:708,d:"dificil",p:"No basquetebol, quantos pontos vale um arremesso convertido de fora da linha dos três pontos?",a:["1 ponto","2 pontos","3 pontos","4 pontos"],c:2}
 ]
 };
 
@@ -916,6 +985,7 @@ function addXP(amount){
  updateLevel();
 }
 
+/* Navegação da Capa */
 function startQuickGame(){
  startQuiz('geral');
 }
@@ -951,12 +1021,17 @@ function startQuiz(sub){
  streak=0; maxStreak=0; lives=3; xpEarned=0;
  fiftyUsed=false; skipUsed=false; selected=null;
 
+ const nextBtn=document.getElementById("nextButton");
+ nextBtn.textContent="Próxima questão ➜";
+ nextBtn.classList.add("hidden");
+
  document.getElementById("coverScreen").classList.add("hidden");
  document.getElementById("menu").classList.add("hidden");
  document.getElementById("result").classList.add("hidden");
  document.getElementById("quiz").classList.remove("hidden");
 
  document.getElementById("subjectBadge").textContent=getSubjectName(sub);
+ QuizBridge.onGameStart({subject:sub,difficulty,gameMode,timeMode});
  showQuestion();
 }
 
@@ -976,7 +1051,10 @@ function showQuestion(){
  document.getElementById("correctCount").textContent=correctCount;
  updateLives();
  document.getElementById("feedback").innerHTML="";
- document.getElementById("nextButton").classList.add("hidden");
+
+ const nextBtn=document.getElementById("nextButton");
+ nextBtn.textContent="Próxima questão ➜";
+ nextBtn.classList.add("hidden");
 
  const options=document.getElementById("options");
  options.innerHTML="";
@@ -1044,7 +1122,7 @@ function handleAnswer(index){
   addXP(gainedXP);
 
   feedback.className="feedback success";
-  feedback.innerHTML=`✅ <strong>Resposta correta!</strong><br>+${points} pontos • +${gainedXP} XP<div class="feedback-explanation">💡 <strong>Explicação:</strong> ${q.e}</div>`;
+  feedback.innerHTML=`✅ <strong>Resposta correta!</strong><br>+${points} pontos • +${gainedXP} XP`;
   const chosen=Array.from(buttons).find(b=>Number(b.dataset.original)===index);
   if(chosen)chosen.classList.add("correct");
   playSound("correct");
@@ -1057,7 +1135,7 @@ function handleAnswer(index){
    if(chosen)chosen.classList.add("wrong");
   }
   feedback.className="feedback error";
-  feedback.innerHTML=index===-1?`⏰ <strong>Tempo esgotado!</strong><br>Resposta correta: <strong>${q.a[q.c]}</strong><div class="feedback-explanation">💡 <strong>Explicação:</strong> ${q.e}</div>`:`❌ <strong>Resposta incorreta.</strong><br>Resposta correta: <strong>${q.a[q.c]}</strong><div class="feedback-explanation">💡 <strong>Explicação:</strong> ${q.e}</div>`;
+  feedback.innerHTML=index===-1?`⏰ <strong>Tempo esgotado!</strong><br>Resposta correta: <strong>${q.a[q.c]}</strong>`:`❌ <strong>Resposta incorreta.</strong><br>Resposta correta: <strong>${q.a[q.c]}</strong>`;
   playSound("wrong");
   updateLives();
  }
@@ -1135,6 +1213,7 @@ function finishQuiz(){
  loadHistory();
  loadRanking();
  renderCoverDashboard();
+ QuizBridge.onGameEnd({subject,percent,score,correct:correctCount,wrong:wrongCount,maxStreak});
  playSound("finish");
 }
 
@@ -1264,17 +1343,19 @@ function loadTheme(){
 function playSound(type){
  try{
   const AC=window.AudioContext||window.webkitAudioContext;
-  const ctx=new AC();
-  const osc=ctx.createOscillator();
-  const gain=ctx.createGain();
+  if(!AC) return;
+  if(!audioCtx) audioCtx=new AC();
+  if(audioCtx.state==="suspended") audioCtx.resume();
+  const osc=audioCtx.createOscillator();
+  const gain=audioCtx.createGain();
   osc.connect(gain);
-  gain.connect(ctx.destination);
+  gain.connect(audioCtx.destination);
   osc.type="sine";
   osc.frequency.value=type==="correct"?700:type==="wrong"?180:900;
-  gain.gain.setValueAtTime(.08,ctx.currentTime);
-  gain.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.25);
+  gain.gain.setValueAtTime(.08,audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.25);
   osc.start();
-  osc.stop(ctx.currentTime+.25);
+  osc.stop(audioCtx.currentTime+.25);
  }catch(e){}
 }
 
@@ -1292,11 +1373,21 @@ function clearData(){
  updateLevel();
 }
 
+function registerServiceWorker(){
+ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost" || location.hostname==="127.0.0.1")){
+  window.addEventListener("load",()=>{
+   navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  });
+ }
+}
+
+/* Inicialização */
 updatePlayer();
 loadTheme();
 loadRecords();
 renderCoverDashboard();
 updateLevel();
+registerServiceWorker();
 </script>
 
 </body>
